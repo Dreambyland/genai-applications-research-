@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GenAI Vocabulary Relationship Graph</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            padding: 30px;
+            background: #f8f9fa;
+            border-bottom: 2px solid #e9ecef;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+
+        .stat-card .number {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .stat-card .label {
+            font-size: 0.9em;
+            color: #6c757d;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .controls {
+            padding: 20px 30px;
+            background: white;
+            border-bottom: 2px solid #e9ecef;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .control-group label {
+            font-weight: 600;
+            color: #495057;
+        }
+
+        .control-group input[type="range"] {
+            width: 150px;
+        }
+
+        .control-group button {
+            padding: 8px 16px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background 0.3s;
+        }
+
+        .control-group button:hover {
+            background: #5568d3;
+        }
+
+        .legend {
+            padding: 20px 30px;
+            background: #f8f9fa;
+            border-bottom: 2px solid #e9ecef;
+        }
+
+        .legend h3 {
+            margin-bottom: 15px;
+            color: #495057;
+        }
+
+        .legend-items {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .legend-circle {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            border: 2px solid #333;
+        }
+
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            height: 800px;
+            background: white;
+        }
+
+        canvas {
+            display: block;
+            cursor: grab;
+        }
+
+        canvas:active {
+            cursor: grabbing;
+        }
+
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            pointer-events: none;
+            display: none;
+            max-width: 400px;
+            z-index: 1000;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+
+        .tooltip h4 {
+            margin-bottom: 8px;
+            color: #64b5f6;
+            font-size: 1.1em;
+        }
+
+        .tooltip .usage-stats {
+            margin: 10px 0;
+            padding: 10px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 4px;
+        }
+
+        .tooltip .usage-stats div {
+            margin: 5px 0;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .tooltip .definition {
+            margin-top: 10px;
+            font-size: 0.9em;
+            line-height: 1.4;
+            color: #e0e0e0;
+        }
+
+        .top-terms {
+            padding: 30px;
+            background: white;
+        }
+
+        .top-terms h3 {
+            margin-bottom: 20px;
+            color: #495057;
+        }
+
+        .term-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 15px;
+        }
+
+        .term-item {
+            padding: 15px;
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            border-radius: 4px;
+        }
+
+        .term-item .term-name {
+            font-weight: bold;
+            color: #495057;
+            margin-bottom: 5px;
+        }
+
+        .term-item .term-stats {
+            font-size: 0.9em;
+            color: #6c757d;
+        }
+
+        .term-item .term-bar {
+            height: 6px;
+            background: #e9ecef;
+            border-radius: 3px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+
+        .term-item .term-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            border-radius: 3px;
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>GenAI Vocabulary Relationship Graph</h1>
+            <p>Interactive visualization of vocabulary term usage and relationships in the GenAI Applications Report</p>
+        </div>
+
+        <div class="stats">
+            <div class="stat-card">
+                <div class="number" id="totalTerms">0</div>
+                <div class="label">Total Terms</div>
+            </div>
+            <div class="stat-card">
+                <div class="number" id="totalUsage">0</div>
+                <div class="label">Total Usage Count</div>
+            </div>
+            <div class="stat-card">
+                <div class="number" id="explicitUsage">0</div>
+                <div class="label">Explicit Mentions</div>
+            </div>
+            <div class="stat-card">
+                <div class="number" id="implicitUsage">0</div>
+                <div class="label">Implicit References</div>
+            </div>
+            <div class="stat-card">
+                <div class="number" id="totalConnections">0</div>
+                <div class="label">Relationships</div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="control-group">
+                <label>Node Spacing:</label>
+                <input type="range" id="spacing" min="0.5" max="2" step="0.1" value="1">
+                <span id="spacingValue">1.0x</span>
+            </div>
+            <div class="control-group">
+                <label>Link Strength:</label>
+                <input type="range" id="linkStrength" min="0.1" max="2" step="0.1" value="1">
+                <span id="linkStrengthValue">1.0x</span>
+            </div>
+            <div class="control-group">
+                <button onclick="resetSimulation()">Reset Layout</button>
+            </div>
+        </div>
+
+        <div class="legend">
+            <h3>Legend</h3>
+            <div class="legend-items">
+                <div class="legend-item">
+                    <div class="legend-circle" style="background: rgba(102, 126, 234, 0.8);"></div>
+                    <span>High Usage (>20 mentions)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-circle" style="background: rgba(118, 75, 162, 0.8);"></div>
+                    <span>Medium Usage (10-20 mentions)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-circle" style="background: rgba(100, 181, 246, 0.8);"></div>
+                    <span>Low Usage (<10 mentions)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-circle" style="background: rgba(200, 200, 200, 0.5);"></div>
+                    <span>No Direct Usage</span>
+                </div>
+                <div class="legend-item">
+                    <span style="display: inline-block; width: 30px; height: 3px; background: rgba(102, 126, 234, 0.6);"></span>
+                    <span>Strong Relationship (>3 co-occurrences)</span>
+                </div>
+                <div class="legend-item">
+                    <span style="display: inline-block; width: 30px; height: 1px; background: rgba(102, 126, 234, 0.3);"></span>
+                    <span>Weak Relationship (1-3 co-occurrences)</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="canvas-container">
+            <canvas id="graph"></canvas>
+            <div class="tooltip" id="tooltip"></div>
+        </div>
+
+        <div class="top-terms">
+            <h3>Top 10 Most Used Vocabulary Terms</h3>
+            <div class="term-list" id="termList"></div>
+        </div>
+    </div>
+
+    <script>
+        // Vocabulary data with definitions
+        const vocabulary = {
+            "Large Language Models": "Neural networks trained on massive text corpora that learn statistical patterns and relationships in language.",
+            "LLMs": "Abbreviation for Large Language Models",
+            "Hallucination": "The phenomenon where generative models confidently produce false or nonsensical information that appears plausible.",
+            "Fine-Tuning": "The process of adapting a pre-trained model to specific tasks or domains by continuing training on a smaller, specialized dataset.",
+            "Context Window": "The maximum amount of text (measured in tokens) that a language model can process at once.",
+            "Prompt Engineering": "The practice of carefully crafting input instructions to guide model behavior and output quality.",
+            "Token": "The fundamental unit of text processing in language models, typically representing words, subwords, or characters.",
+            "Diffusion Models": "Generative models that learn to gradually denoise random noise into coherent outputs (typically images).",
+            "Generative Adversarial Networks": "A training framework where two neural networks compete: a generator creates synthetic data while a discriminator distinguishes real from generated samples.",
+            "GANs": "Abbreviation for Generative Adversarial Networks",
+            "Transformer Architecture": "The foundational neural network design underlying most modern language models.",
+            "Multimodal Models": "AI systems that process and generate multiple types of data (text, images, audio, video) within a unified architecture.",
+            "Embeddings": "Dense vector representations of data (words, sentences, images) in high-dimensional space where semantic similarity corresponds to geometric proximity.",
+            "Pre-training": "The initial phase of model development where networks learn general patterns from massive unlabeled datasets.",
+            "Inference": "The process of using a trained model to generate outputs from new inputs.",
+            "Reinforcement Learning from Human Feedback": "A training technique where human evaluators rank model outputs, and these preferences train a reward model that guides further model optimization.",
+            "RLHF": "Abbreviation for Reinforcement Learning from Human Feedback",
+            "Model Compression": "Techniques to reduce model size and computational requirements while preserving performance.",
+            "Temperature": "A sampling parameter controlling output randomness during generation.",
+            "Retrieval-Augmented Generation": "An architectural pattern that combines language models with external knowledge retrieval.",
+            "RAG": "Abbreviation for Retrieval-Augmented Generation",
+            "Few-Shot Learning": "The ability of models to perform new tasks given only a small number of examples in the prompt.",
+            "Chain-of-Thought Prompting": "A prompting technique that encourages models to produce step-by-step reasoning before final answers.",
+            "Synthetic Data": "Artificially generated data that mimics statistical properties of real data while preserving privacy or augmenting limited datasets.",
+            "Adversarial Prompts": "Inputs intentionally designed to manipulate model behavior, bypass safety guardrails, or expose vulnerabilities.",
+            "Bias Amplification": "The tendency for models to reinforce or exaggerate biases present in training data.",
+            "Model Alignment": "The practice of ensuring AI systems behave according to human values, intentions, and safety requirements.",
+            "Explainability": "The ability to understand and interpret why a model produces specific outputs.",
+            "Optical Character Recognition": "Technology converting images of text (scans, photos, PDFs) into machine-readable text.",
+            "OCR": "Abbreviation for Optical Character Recognition",
+            "Phenomics": "The comprehensive study of phenotypes (observable characteristics) of organisms.",
+            "Differential Diagnosis": "The systematic process of distinguishing a particular disease from others presenting similar symptoms.",
+            "Test Assertion": "A statement in automated testing that verifies expected behavior or output."
+        };
+
+        // Report text for analysis
+        const reportText = `Conversational AI leverages large language models (LLMs) to create intelligent chatbots and virtual assistants capable of understanding context, maintaining dialogue coherence, and providing personalized responses. These systems serve as the front line of customer interaction, automating support tickets, answering queries, and guiding users through complex processes. The technology has matured beyond simple rule-based systems to sophisticated models that can understand intent, handle multi-turn conversations, and adapt their tone based on context.
+
+Hallucination issues where models generate plausible but incorrect information. Context window limitations affecting long conversation memory. Latency concerns for real-time interactions requiring sub-second response times. Vulnerability to adversarial prompts and jailbreaking attempts.
+
+Code generation tools use specialized LLMs trained on vast repositories of source code to assist developers throughout the software development lifecycle. These systems provide intelligent autocomplete, generate entire functions from natural language descriptions, explain complex code segments, debug errors, and refactor legacy code.
+
+Fine-tuning models on brand-specific voice and style guidelines. Maintaining brand authenticity and distinctive voice in generated content. Risk of generating biased or inappropriate content without proper guardrails.
+
+Text-to-image generation models create novel visual content from natural language descriptions using diffusion models, GANs, and other generative architectures. These systems have revolutionized creative workflows in advertising, entertainment, product design, and digital art.
+
+Document processing AI systems analyze unstructured documents including PDFs, scans, contracts, invoices, and reports to extract structured information, summarize content, and answer questions about document contents. These systems combine optical character recognition (OCR), natural language understanding, and knowledge extraction to transform document-heavy workflows.
+
+Educational AI systems create adaptive learning experiences by generating customized curriculum content, practice problems, explanations at appropriate difficulty levels, and real-time tutoring assistance. These platforms analyze student performance, learning pace, and comprehension patterns to dynamically adjust content delivery.
+
+Medical AI applications assist healthcare professionals with diagnostic support, treatment planning, medical imaging analysis, and clinical documentation. These systems analyze patient histories, lab results, imaging data, and medical literature to provide evidence-based recommendations. The integration of generative AI with medical knowledge bases enables synthesis of complex clinical information, generation of differential diagnoses, and patient-specific treatment protocols.
+
+Synthetic data generation creates artificial datasets that preserve statistical properties and patterns of real data while protecting privacy and enabling scenarios where real data is scarce, expensive, or sensitive. These systems use generative models to produce tabular data, time series, images, or text that can train machine learning models.
+
+Generative AI in pharmaceutical research accelerates drug discovery by designing novel molecular structures, predicting protein structures, optimizing drug candidates, and identifying potential drug-target interactions. AI-powered phenomics platform combining biology, chemistry, and automation.
+
+AI-powered testing tools generate test cases, identify edge cases, predict software defects, and automate quality assurance workflows. Generating meaningful test assertions beyond simple execution. Understanding complex application state and user workflows.
+
+Transformer architecture models using self-attention mechanisms. Multimodal interactions supporting text, images, and other data types. Temperature parameters controlling output randomness. Embeddings for semantic understanding. Pre-training on massive datasets. Inference latency and throughput. Model compression for deployment. Reinforcement learning from human feedback (RLHF) for alignment. Retrieval-augmented generation (RAG) for grounding outputs. Few-shot learning capabilities. Chain-of-thought prompting for reasoning. Bias amplification concerns. Model alignment with human values. Explainability for transparency.`;
+
+        // Analyze usage
+        function analyzeUsage() {
+            const terms = {};
+            const reportLower = reportText.toLowerCase();
+
+            // Count explicit and implicit usage
+            for (let [term, definition] of Object.entries(vocabulary)) {
+                const termLower = term.toLowerCase();
+                const words = termLower.split(' ');
+
+                // Count explicit mentions
+                const regex = new RegExp('\\b' + termLower.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'gi');
+                const explicitCount = (reportText.match(regex) || []).length;
+
+                // Count implicit mentions (related words from definition)
+                let implicitCount = 0;
+                const defWords = definition.toLowerCase().split(/\s+/).filter(w =>
+                    w.length > 4 && !['these', 'their', 'where', 'while', 'which', 'models', 'systems'].includes(w)
+                );
+
+                for (let word of defWords.slice(0, 5)) {
+                    const wordRegex = new RegExp('\\b' + word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\w*\\b', 'gi');
+                    const matches = (reportText.match(wordRegex) || []).length;
+                    implicitCount += Math.min(matches, 3);
+                }
+
+                terms[term] = {
+                    explicit: explicitCount,
+                    implicit: Math.floor(implicitCount / 3),
+                    total: explicitCount + Math.floor(implicitCount / 3),
+                    definition: definition
+                };
+            }
+
+            return terms;
+        }
+
+        // Create relationship matrix
+        function createRelationships(terms) {
+            const relationships = [];
+            const termNames = Object.keys(terms);
+            const sentences = reportText.split(/[.!?]\s+/);
+
+            for (let i = 0; i < termNames.length; i++) {
+                for (let j = i + 1; j < termNames.length; j++) {
+                    const term1 = termNames[i];
+                    const term2 = termNames[j];
+                    let coOccurrence = 0;
+
+                    // Count co-occurrences in same sentences
+                    for (let sentence of sentences) {
+                        const sentenceLower = sentence.toLowerCase();
+                        const hasTerm1 = sentenceLower.includes(term1.toLowerCase());
+                        const hasTerm2 = sentenceLower.includes(term2.toLowerCase());
+                        if (hasTerm1 && hasTerm2) {
+                            coOccurrence++;
+                        }
+                    }
+
+                    if (coOccurrence > 0 || (terms[term1].total > 0 && terms[term2].total > 0)) {
+                        relationships.push({
+                            source: term1,
+                            target: term2,
+                            strength: coOccurrence + Math.min(terms[term1].total, terms[term2].total) * 0.1
+                        });
+                    }
+                }
+            }
+
+            return relationships;
+        }
+
+        // Analyze and prepare data
+        const usageData = analyzeUsage();
+        const relationships = createRelationships(usageData);
+
+        // Update statistics
+        const totalTerms = Object.keys(usageData).length;
+        const totalUsage = Object.values(usageData).reduce((sum, t) => sum + t.total, 0);
+        const explicitUsage = Object.values(usageData).reduce((sum, t) => sum + t.explicit, 0);
+        const implicitUsage = Object.values(usageData).reduce((sum, t) => sum + t.implicit, 0);
+
+        document.getElementById('totalTerms').textContent = totalTerms;
+        document.getElementById('totalUsage').textContent = totalUsage;
+        document.getElementById('explicitUsage').textContent = explicitUsage;
+        document.getElementById('implicitUsage').textContent = implicitUsage;
+        document.getElementById('totalConnections').textContent = relationships.length;
+
+        // Create top terms list
+        const sortedTerms = Object.entries(usageData)
+            .sort((a, b) => b[1].total - a[1].total)
+            .slice(0, 10);
+
+        const maxUsage = sortedTerms[0][1].total;
+        const termListHTML = sortedTerms.map(([term, data]) => `
+            <div class="term-item">
+                <div class="term-name">${term}</div>
+                <div class="term-stats">
+                    Total: ${data.total} | Explicit: ${data.explicit} | Implicit: ${data.implicit}
+                </div>
+                <div class="term-bar">
+                    <div class="term-bar-fill" style="width: ${(data.total / maxUsage) * 100}%"></div>
+                </div>
+            </div>
+        `).join('');
+        document.getElementById('termList').innerHTML = termListHTML;
+
+        // Graph visualization
+        const canvas = document.getElementById('graph');
+        const ctx = canvas.getContext('2d');
+        const tooltip = document.getElementById('tooltip');
+
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            canvas.width = container.offsetWidth;
+            canvas.height = container.offsetHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // Create nodes
+        const nodes = Object.entries(usageData).map(([term, data]) => ({
+            id: term,
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            vx: 0,
+            vy: 0,
+            radius: Math.max(8, Math.min(40, 8 + data.total * 2)),
+            usage: data.total,
+            explicit: data.explicit,
+            implicit: data.implicit,
+            definition: data.definition
+        }));
+
+        // Create edges
+        const edges = relationships.map(rel => ({
+            source: nodes.find(n => n.id === rel.source),
+            target: nodes.find(n => n.id === rel.target),
+            strength: rel.strength
+        }));
+
+        // Physics simulation
+        let spacingMultiplier = 1;
+        let linkStrengthMultiplier = 1;
+
+        document.getElementById('spacing').addEventListener('input', (e) => {
+            spacingMultiplier = parseFloat(e.target.value);
+            document.getElementById('spacingValue').textContent = spacingMultiplier.toFixed(1) + 'x';
+        });
+
+        document.getElementById('linkStrength').addEventListener('input', (e) => {
+            linkStrengthMultiplier = parseFloat(e.target.value);
+            document.getElementById('linkStrengthValue').textContent = linkStrengthMultiplier.toFixed(1) + 'x';
+        });
+
+        function resetSimulation() {
+            nodes.forEach(node => {
+                node.x = Math.random() * canvas.width;
+                node.y = Math.random() * canvas.height;
+                node.vx = 0;
+                node.vy = 0;
+            });
+        }
+
+        window.resetSimulation = resetSimulation;
+
+        function simulate() {
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+
+            // Reset forces
+            nodes.forEach(node => {
+                node.vx *= 0.85;
+                node.vy *= 0.85;
+            });
+
+            // Repulsion between nodes
+            for (let i = 0; i < nodes.length; i++) {
+                for (let j = i + 1; j < nodes.length; j++) {
+                    const dx = nodes[j].x - nodes[i].x;
+                    const dy = nodes[j].y - nodes[i].y;
+                    const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+                    const force = (nodes[i].radius + nodes[j].radius + 50 * spacingMultiplier) / (dist * dist);
+
+                    nodes[i].vx -= (dx / dist) * force;
+                    nodes[i].vy -= (dy / dist) * force;
+                    nodes[j].vx += (dx / dist) * force;
+                    nodes[j].vy += (dy / dist) * force;
+                }
+            }
+
+            // Edge attraction
+            edges.forEach(edge => {
+                const dx = edge.target.x - edge.source.x;
+                const dy = edge.target.y - edge.source.y;
+                const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+                const force = (dist - 100) * 0.01 * edge.strength * linkStrengthMultiplier;
+
+                edge.source.vx += (dx / dist) * force;
+                edge.source.vy += (dy / dist) * force;
+                edge.target.vx -= (dx / dist) * force;
+                edge.target.vy -= (dy / dist) * force;
+            });
+
+            // Center gravity
+            nodes.forEach(node => {
+                const dx = centerX - node.x;
+                const dy = centerY - node.y;
+                node.vx += dx * 0.001;
+                node.vy += dy * 0.001;
+            });
+
+            // Update positions
+            nodes.forEach(node => {
+                node.x += node.vx;
+                node.y += node.vy;
+
+                // Boundary constraints
+                if (node.x < node.radius) {
+                    node.x = node.radius;
+                    node.vx *= -0.5;
+                }
+                if (node.x > canvas.width - node.radius) {
+                    node.x = canvas.width - node.radius;
+                    node.vx *= -0.5;
+                }
+                if (node.y < node.radius) {
+                    node.y = node.radius;
+                    node.vy *= -0.5;
+                }
+                if (node.y > canvas.height - node.radius) {
+                    node.y = canvas.height - node.radius;
+                    node.vy *= -0.5;
+                }
+            });
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw edges
+            edges.forEach(edge => {
+                ctx.beginPath();
+                ctx.moveTo(edge.source.x, edge.source.y);
+                ctx.lineTo(edge.target.x, edge.target.y);
+                ctx.strokeStyle = `rgba(102, 126, 234, ${Math.min(0.6, edge.strength * 0.15)})`;
+                ctx.lineWidth = Math.min(3, edge.strength * 0.5);
+                ctx.stroke();
+            });
+
+            // Draw nodes
+            nodes.forEach(node => {
+                ctx.beginPath();
+                ctx.arc(node.x, node.y, node.radius, 0, Math.PI * 2);
+
+                // Color based on usage
+                if (node.usage > 20) {
+                    ctx.fillStyle = 'rgba(102, 126, 234, 0.8)';
+                } else if (node.usage > 10) {
+                    ctx.fillStyle = 'rgba(118, 75, 162, 0.8)';
+                } else if (node.usage > 0) {
+                    ctx.fillStyle = 'rgba(100, 181, 246, 0.8)';
+                } else {
+                    ctx.fillStyle = 'rgba(200, 200, 200, 0.5)';
+                }
+
+                ctx.fill();
+                ctx.strokeStyle = '#333';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Draw label for larger nodes
+                if (node.radius > 15) {
+                    ctx.fillStyle = '#fff';
+                    ctx.font = 'bold 11px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    const shortLabel = node.id.length > 15 ? node.id.substring(0, 12) + '...' : node.id;
+                    ctx.fillText(shortLabel, node.x, node.y);
+                }
+            });
+        }
+
+        // Mouse interaction
+        let isDragging = false;
+        let dragNode = null;
+        let offsetX = 0;
+        let offsetY = 0;
+
+        canvas.addEventListener('mousedown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            for (let node of nodes) {
+                const dx = x - node.x;
+                const dy = y - node.y;
+                if (Math.sqrt(dx * dx + dy * dy) < node.radius) {
+                    isDragging = true;
+                    dragNode = node;
+                    offsetX = dx;
+                    offsetY = dy;
+                    break;
+                }
+            }
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            if (isDragging && dragNode) {
+                dragNode.x = x - offsetX;
+                dragNode.y = y - offsetY;
+                dragNode.vx = 0;
+                dragNode.vy = 0;
+            } else {
+                // Show tooltip
+                let hoverNode = null;
+                for (let node of nodes) {
+                    const dx = x - node.x;
+                    const dy = y - node.y;
+                    if (Math.sqrt(dx * dx + dy * dy) < node.radius) {
+                        hoverNode = node;
+                        break;
+                    }
+                }
+
+                if (hoverNode) {
+                    tooltip.style.display = 'block';
+                    tooltip.style.left = (e.clientX + 15) + 'px';
+                    tooltip.style.top = (e.clientY + 15) + 'px';
+                    tooltip.innerHTML = `
+                        <h4>${hoverNode.id}</h4>
+                        <div class="usage-stats">
+                            <div><strong>Total Usage:</strong> <span>${hoverNode.usage}</span></div>
+                            <div><strong>Explicit:</strong> <span>${hoverNode.explicit}</span></div>
+                            <div><strong>Implicit:</strong> <span>${hoverNode.implicit}</span></div>
+                        </div>
+                        <div class="definition">${hoverNode.definition}</div>
+                    `;
+                } else {
+                    tooltip.style.display = 'none';
+                }
+            }
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            isDragging = false;
+            dragNode = null;
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            isDragging = false;
+            dragNode = null;
+            tooltip.style.display = 'none';
+        });
+
+        // Animation loop
+        function animate() {
+            simulate();
+            draw();
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
